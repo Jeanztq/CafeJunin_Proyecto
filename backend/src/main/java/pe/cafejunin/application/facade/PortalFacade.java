@@ -1,11 +1,27 @@
 package pe.cafejunin.application.facade;
 
-import java.util.*;
+import java.util.List;
+import java.util.UUID;
+
+import pe.cafejunin.application.ports.input.EvaluarRiesgoUseCase;
+import pe.cafejunin.application.ports.input.PortalUseCase;
+import pe.cafejunin.application.ports.input.RegistrarCalidadUseCase;
+import pe.cafejunin.application.ports.input.RegistrarCosechaUseCase;
+import pe.cafejunin.application.ports.input.RevisarAlertaUseCase;
+import pe.cafejunin.application.ports.output.CalidadRepositoryPort;
+import pe.cafejunin.application.ports.output.CuentaActualPort;
+import pe.cafejunin.application.ports.output.HistorialLotePort;
+import pe.cafejunin.application.ports.output.LoteRepositoryPort;
+import pe.cafejunin.application.ports.output.RiesgoRepositoryPort;
+import pe.cafejunin.application.usecases.NoEncontradoException;
+import pe.cafejunin.application.usecases.ProhibidoException;
+import pe.cafejunin.domain.entities.Alerta;
+import pe.cafejunin.domain.entities.Cuenta;
+import pe.cafejunin.domain.entities.EvaluacionCalidad;
+import pe.cafejunin.domain.entities.EvaluacionRiesgo;
+import pe.cafejunin.domain.entities.Lote;
+import pe.cafejunin.domain.entities.Parcela;
 import pe.cafejunin.domain.valueobjects.Probabilidad;
-import pe.cafejunin.application.ports.input.*;
-import pe.cafejunin.application.ports.output.*;
-import pe.cafejunin.application.usecases.*;
-import pe.cafejunin.domain.entities.*;
 
 // Facade: coordina acceso y consultas del portal; las reglas de revisión/cosecha permanecen en sus
 // casos de uso.
@@ -41,6 +57,7 @@ public final class PortalFacade implements PortalUseCase {
     this.revision = revision;
   }
 
+  @Override
   public Cuenta cuenta() {
     return identidad.actual();
   }
@@ -64,6 +81,7 @@ public final class PortalFacade implements PortalUseCase {
     return registro;
   }
 
+  @Override
   public List<Parcela> parcelas() {
     var cuentaActual = cuenta();
     return lotes.listarParcelas().stream()
@@ -75,15 +93,18 @@ public final class PortalFacade implements PortalUseCase {
         .toList();
   }
 
+  @Override
   public List<Lote> lotes() {
     return lotes.listarLotes().stream().filter(this::lee).toList();
   }
 
+  @Override
   public List<Alerta> alertas() {
     exige("SUPERVISOR");
     return riesgos.listarAlertas();
   }
 
+  @Override
   public DetalleAlerta detalleAlerta(UUID id) {
     exige("SUPERVISOR");
     var alerta = riesgos.buscarAlerta(id)
@@ -97,6 +118,7 @@ public final class PortalFacade implements PortalUseCase {
     return new DetalleAlerta(alerta, lote, parcela, evaluacion, Probabilidad.UMBRAL_ALERTA);
   }
 
+  @Override
   public Detalle detalle(UUID id) {
     var lote = autorizado(id);
     boolean supervisor = cuenta().tiene("SUPERVISOR");
@@ -112,6 +134,7 @@ public final class PortalFacade implements PortalUseCase {
             : List.of(), hitos);
   }
 
+  @Override
   public Lote cosecha(Lote lote) {
     exige("PRODUCTOR");
     var p =
@@ -121,16 +144,19 @@ public final class PortalFacade implements PortalUseCase {
     return cosecha.ejecutar(lote);
   }
 
+  @Override
   public EvaluacionCalidad calidad(RegistrarCalidadUseCase.Solicitud solicitud) {
     return calidad.ejecutar(solicitud, cuenta());
   }
 
+  @Override
   public EvaluacionRiesgo riesgo(UUID id, double humedad, double horasDemora) {
     exige("SUPERVISOR");
     autorizado(id);
     return riesgo.ejecutar(id, humedad, horasDemora);
   }
 
+  @Override
   public Alerta revisar(UUID id, UUID op, String decision, String motivo, String instruccion) {
     exige("SUPERVISOR");
     return revision.ejecutar(id, op, decision, motivo, instruccion, cuenta().subject());

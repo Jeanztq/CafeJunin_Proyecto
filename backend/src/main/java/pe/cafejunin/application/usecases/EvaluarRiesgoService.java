@@ -2,9 +2,15 @@ package pe.cafejunin.application.usecases;
 
 import java.time.Clock;
 import java.util.UUID;
+
 import pe.cafejunin.application.ports.input.EvaluarRiesgoUseCase;
-import pe.cafejunin.application.ports.output.*;
-import pe.cafejunin.domain.entities.*;
+import pe.cafejunin.application.ports.output.EventoRepositoryPort;
+import pe.cafejunin.application.ports.output.LoteRepositoryPort;
+import pe.cafejunin.application.ports.output.PrediccionRiesgoPort;
+import pe.cafejunin.application.ports.output.RiesgoRepositoryPort;
+import pe.cafejunin.application.ports.output.UnidadTrabajoPort;
+import pe.cafejunin.domain.entities.Alerta;
+import pe.cafejunin.domain.entities.EvaluacionRiesgo;
 import pe.cafejunin.domain.factory.EventoFactory;
 
 public final class EvaluarRiesgoService implements EvaluarRiesgoUseCase {
@@ -30,6 +36,7 @@ public final class EvaluarRiesgoService implements EvaluarRiesgoUseCase {
     this.reloj = reloj;
   }
 
+  @Override
   public EvaluacionRiesgo ejecutar(UUID loteId, double humedad, double horasDemora) {
     if (!Double.isFinite(humedad)
         || humedad < 0

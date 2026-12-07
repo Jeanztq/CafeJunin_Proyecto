@@ -6,4 +6,4 @@
 - Keycloak JavaScript adapter: https://www.keycloak.org/securing-apps/javascript-adapter
 - XGBoost: modelos JSON e interfaz Python: https://xgboost.readthedocs.io/en/stable/python/python_api.html
 
-Estas referencias explican mecanismos técnicos, no validan un modelo agronómico ni sustituyen los criterios de tu informe.
+La procedencia del modelo y el uso de datos sintéticos se documentan en la ficha del modelo. [Ficha del modelo de riesgo](../ai-service/model/model-card.json)

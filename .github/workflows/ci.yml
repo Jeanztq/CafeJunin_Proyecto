@@ -2,11 +2,17 @@ name: Validar proyecto
 on: [push, pull_request]
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   portal-backend:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
@@ -36,12 +42,23 @@ jobs:
           name: java-test-reports
           path: backend/target/surefire-reports/
           if-no-files-found: ignore
+          retention-days: 14
   ai:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: ai-service
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install -r requirements.txt && pytest -q
-        working-directory: ai-service
+          cache: pip
+          cache-dependency-path: ai-service/requirements.txt
+      - name: Instalar dependencias de Python
+        run: python -m pip install -r requirements.txt
+      - name: Probar predictor
+        run: python -m pytest -q

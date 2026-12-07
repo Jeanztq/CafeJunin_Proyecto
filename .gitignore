@@ -1,4 +1,16 @@
 **/target/
+dist/
+**/dist/
+*.jar
+.idea/
+.vscode/
+*.iml
+.classpath
+.project
+.settings/
+*.swp
+*.swo
+*~
 **/node_modules/
 **/__pycache__/
 **/.pytest_cache/

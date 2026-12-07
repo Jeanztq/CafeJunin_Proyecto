@@ -4,7 +4,7 @@ Para usar cuentas individuales con H2 basta el lanzador de Windows. Reutiliza el
 
 ## SQL Server, Keycloak y XGBoost con Docker
 
-Requiere Docker Desktop con contenedores Linux y memoria disponible para SQL Server. No ejecutado en el entorno de entrega.
+Requiere Docker Desktop con contenedores Linux y memoria disponible para SQL Server.
 
 Desde PowerShell en `infra`:
 
@@ -30,10 +30,10 @@ $env:SECURITY_ENABLED='true'
 $env:KEYCLOAK_URL='http://localhost:8081'
 $env:PREDICTOR_MODE='xgboost'
 $env:AI_API_KEY='<la misma clave de infra/.env>'
-java -jar dist/cafejunin-backend-0.2.0.jar --spring.profiles.active=sqlserver
+java -jar backend/target/cafejunin-backend-0.2.0.jar --spring.profiles.active=sqlserver
 ```
 
-`trustServerCertificate=true` y `sa` sirven únicamente para este laboratorio local. El valor predeterminado exige validar el certificado. En producción: certificado confiable, usuario de aplicación con permisos mínimos, HTTPS y secretos fuera del repositorio.
+`trustServerCertificate=true` y `sa` sirven únicamente para desarrollo local. El valor predeterminado exige validar el certificado. En producción: certificado confiable, usuario de aplicación con permisos mínimos, HTTPS y secretos fuera del repositorio.
 
 Se puede probar Keycloak o XGBoost manteniendo memoria: usa los mismos parámetros con `--spring.profiles.active=memory`.
 
@@ -41,7 +41,7 @@ Se puede probar Keycloak o XGBoost manteniendo memoria: usa los mismos parámetr
 
 Realm `cafejunin`, cliente público `cafejunin-web`, autorización con PKCE S256. El backend valida firma, issuer, expiración y audiencia `cafejunin-api`; lee roles del token. La aplicación no permite elegir privilegios desde una lista antes de autenticar.
 
-Usuarios: `productor`, `catador`, `supervisor`, `transportista`. Contraseña inicial de laboratorio: `CafeJunin-Local-2026!`. Todos son ficticios. Cambia las contraseñas antes de compartir cualquier entorno. Catador y supervisor tienen requerida la configuración de TOTP; al primer acceso Keycloak pedirá registrar un autenticador. Se verificaron el ingreso y la salida de las cuatro cuentas y el alta de TOTP en un realm temporal importado en Keycloak 26.4.0. Cada instalación registra sus propios autenticadores.
+Usuarios: `productor`, `catador`, `supervisor`, `transportista`. En una importación nueva, cada cuenta usa la contraseña inicial definida en su entrada de `infra/keycloak/cafejunin-realm.json`. Si el realm ya existía, se conserva la contraseña de esa instalación. Cambia las contraseñas antes de compartir cualquier entorno. Catador y supervisor tienen requerida la configuración de TOTP; al primer acceso Keycloak pedirá registrar un autenticador. Se verificaron el ingreso y la salida de las cuatro cuentas y el alta de TOTP en un realm temporal importado en Keycloak 26.4.0. Cada instalación registra sus propios autenticadores.
 
 La parcela `22222222-2222-2222-2222-222222222222` pertenece al UUID del productor de prueba. La parcela `1111…` pertenece a la identidad operador-local. Si creas otra cuenta, vincula `propietario_subject` de la parcela al `sub` real de esa cuenta; no al nombre de usuario. Catador y supervisor tienen acceso a los lotes de una sola cooperativa. El supervisor asigna un lote a un conductor de dbo.transportistas. La instalación local vincula Transportista de Satipo al sub de la cuenta transportista. Al habilitar otro conductor, registra su sub y nombre en ese directorio y asígnale el rol TRANSPORTISTA en Keycloak. Consumidor no necesita una cuenta para el futuro QR público; ese flujo sigue pendiente.
 
@@ -75,16 +75,3 @@ mvn test -Dtest=SqlServerIntegrationTest
 ```
 
 La prueba usa datos temporales y revierte la transacción; valida procedimientos, lecturas, alertas, revisión y outbox. Está omitida por defecto si no hay una instancia real.
-
-## GitHub
-
-Desde la raíz: `./scripts/Inicializar-Git.ps1`, revisa `git status`, configura tu identidad Git y crea un commit. Crea un repositorio vacío en tu cuenta y después:
-
-```powershell
-git add .
-git commit -m "Implementar portal y flujo hexagonal inicial"
-git remote add origin https://github.com/TU_CUENTA/TU_REPOSITORIO.git
-git push -u origin main
-```
-
-No se ha ejecutado push. CI valida Java, React y Python. Las comprobaciones de Keycloak en Edge, Flutter y SQL Server se ejecutan por separado. El `.gitignore` excluye archivos `.env`, dependencias instaladas y compilaciones temporales. El modelo sintético y el JAR de entrega son artefactos explícitos; puedes distribuir el JAR en Releases en lugar de versionarlo.

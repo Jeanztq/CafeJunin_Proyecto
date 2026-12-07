@@ -6,21 +6,24 @@ Para usar cuentas individuales con H2 basta el lanzador de Windows. Reutiliza el
 
 Requiere Docker Desktop con contenedores Linux y memoria disponible para SQL Server.
 
-Desde PowerShell en `infra`:
+Desde la raíz, copia la plantilla y configura la contraseña de SQL Server y la clave de IA en `infra/.env`. Conserva ese archivo si ya configuraste tus servicios locales.
 
 ```powershell
-Copy-Item .env.example .env
-# Edita .env con contraseñas locales propias. No lo subas a Git.
-docker compose up -d --build
-# Espera que SQL Server esté healthy: docker compose ps
-../scripts/Inicializar-SqlServer.ps1
+if (-not (Test-Path infra/.env)) { Copy-Item .env.example infra/.env }
+```
+
+Con esos valores configurados, inicia los servicios y aplica los scripts cuando SQL Server esté listo.
+
+```powershell
+docker compose -f infra/docker-compose.yml up -d --build --wait
+.\scripts\Inicializar-SqlServer.ps1
 ```
 
 Los puertos se vinculan a 127.0.0.1. No borres los volúmenes para resolver errores: contienen los datos. Keycloak usa start-dev y su almacenamiento local; este Compose es solo de desarrollo. No representa una instalación productiva.
 
 SQL Server también puede instalarse directamente en Windows. Abre SSMS y ejecuta, en orden, `database/sqlserver/00_database.sql`, `01_schema.sql`, `02_procedures.sql`, `03_seed.sql`. Incluyen separadores GO; son para SSMS/sqlcmd, no para ejecutar como una única sentencia JDBC. No hay migrador automático ni eliminación de datos. El seed contiene parcelas ficticias, nunca catastros reales.
 
-Inicia el backend desde la raíz (valores de ejemplo; usa los que configuraste):
+Compila el proyecto con `.\scripts\Compilar.ps1` e inicia el backend desde la raíz con los valores que configuraste. Compose lee `infra/.env`. El proceso Java recibe sus variables de la consola desde la que lo arrancas.
 
 ```powershell
 $env:DB_URL='jdbc:sqlserver://localhost:1433;databaseName=cafejunin;encrypt=true;trustServerCertificate=true'
@@ -71,7 +74,7 @@ Con los scripts inicializados y variables DB_URL, DB_USER y DB_PASSWORD definida
 ```powershell
 $env:RUN_SQLSERVER_TESTS='true'
 cd backend
-mvn test -Dtest=SqlServerIntegrationTest
+.\mvnw.cmd test "-Dtest=SqlServerIntegrationTest"
 ```
 
 La prueba usa datos temporales y revierte la transacción; valida procedimientos, lecturas, alertas, revisión y outbox. Está omitida por defecto si no hay una instancia real.

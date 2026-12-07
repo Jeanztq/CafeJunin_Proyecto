@@ -9,10 +9,6 @@ Plataforma de trazabilidad para cooperativas de café de especialidad en Junín,
 3. El supervisor consulta la predicción de riesgo y los datos que dieron origen a cada alerta. Una probabilidad superior a 0,70 genera una alerta para revisión humana.
 4. El transportista registra la salida, los controles de ruta y las incidencias de sus envíos asignados.
 
-| Ficha de cata | Evaluación registrada |
-|---|---|
-| ![Ficha con los diez atributos y el puntaje calculado](docs/images/hu08-ficha.png) | ![Resultado de la muestra con 85 puntos y su clasificación](docs/images/hu08-resultado.png) |
-
 ## Arquitectura
 
 El backend Java con Spring Boot utiliza puertos y adaptadores. Los casos de uso dependen de interfaces para identificar al usuario, guardar datos y solicitar predicciones. El dominio contiene las reglas de cosecha, calidad, riesgo y transporte. Spring conecta esas interfaces con sus implementaciones al arrancar.

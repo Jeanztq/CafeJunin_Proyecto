@@ -24,7 +24,7 @@ flowchart LR
     Pred --> IA["Python · FastAPI + XGBoost"]
 ```
 
-Los eventos de negocio se escriben en `outbox_eventos` junto con la operación que los origina. El portal puede reconstruir el historial del lote. La distribución de eventos a un broker externo está pendiente.
+Los eventos de negocio se escriben en `outbox_eventos` junto con la operación que los origina. El portal puede reconstruir el historial del lote. La distribución de eventos a un broker externo está pendiente. [Secuencia de registro de una cata](docs/ARQUITECTURA.md#registro-de-una-cata)
 
 ## Inicio local
 

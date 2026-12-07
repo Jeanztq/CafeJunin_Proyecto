@@ -1,23 +1,55 @@
-# Café Junín · Trazabilidad logística del café
+# Café Junín
 
-La historia elegida para la entrega final es **HU08 · Registrar la evaluación física y sensorial**. El catador registra una ficha, corrige los valores fuera de escala y consulta el resultado desde el historial del lote.
+Plataforma de trazabilidad para cooperativas de café de especialidad en Junín, Perú. Cada lote reúne el origen de la cosecha, las evaluaciones del catador y los movimientos del transporte. El supervisor puede usar la humedad ambiental y la demora del traslado para estimar el riesgo y decidir cómo atender una alerta.
 
-**Inicio en Windows.** Con Java 17 o posterior y Docker Desktop, ejecuta **INICIAR-CAFE-JUNIN.cmd** y abre [el portal](http://localhost:8080). Ingresa como productor para registrar una cosecha y como catador para evaluarla. La aplicación conserva los datos en una base H2 en archivo. Consulta el [recorrido de cata](docs/RECORRIDO-CALIDAD.md) y la [arquitectura](docs/ARQUITECTURA.md).
+## Flujo del lote
 
-| Carpeta | Contenido |
+1. El productor registra la cosecha en una parcela de su cuenta.
+2. El catador evalúa una muestra. El servidor calcula el puntaje de la ficha clásica SCA a partir de diez atributos y los defectos de taza. Guarda la evaluación, el responsable y el evento en una misma transacción.
+3. El supervisor consulta la predicción de riesgo y los datos que dieron origen a cada alerta. Una probabilidad superior a 0,70 genera una alerta para revisión humana.
+4. El transportista registra la salida, los controles de ruta y las incidencias de sus envíos asignados.
+
+| Ficha de cata | Evaluación registrada |
 |---|---|
-| backend | Java 17, Spring Boot, arquitectura hexagonal, REST y pruebas |
-| web | Portal React/Vite, navegación por roles, cliente Keycloak con PKCE |
-| ai-service | FastAPI y XGBoost CPU; entrenamiento reproducible y modelo sintético incluido |
-| database/sqlserver | Esquema y procedimientos T-SQL, instalación manual ordenada |
-| infra | Docker Compose local: SQL Server, Keycloak y servicio IA; realm de prueba |
-| mobile | Cliente Flutter para Android con captura, confirmación y consulta de cosechas en SQLite |
-| dist | JAR ejecutable que incluye el portal React |
-| tests | Integración HTTP entre JAR y servicio IA |
-| scripts | Inicio, compilación, pruebas, instalación y Git para Windows |
-| docs | Arquitectura, alcance, conexiones, contrato y evidencia |
-| .github/workflows | CI Java, React y Python, preparado para GitHub |
+| ![Ficha con los diez atributos y el puntaje calculado](docs/images/hu08-ficha.png) | ![Resultado de la muestra con 85 puntos y su clasificación](docs/images/hu08-resultado.png) |
 
-El acceso habitual utiliza las cuentas individuales de Keycloak. El productor crea el lote en **Lotes → Registrar cosecha**. La opción explícita `-OperadorLocal` reúne los tres permisos para el trabajo en un solo equipo. En **Riesgo**, el supervisor registra las mediciones y puede abrir la alerta generada. En **Alertas** consulta la evaluación de origen, registra la decisión y recupera su motivo e instrucción. Una cuenta con solo el rol de catador entra directamente en **Calidad**. El modelo XGBoost incluido se entrenó con datos sintéticos. HU08 funciona sin el servicio de IA. Para compilar el proyecto o configurar persistencia y autenticación, consulta [la guía de inicio](LEEME-PRIMERO.md).
+## Arquitectura
 
-**Transporte (HU12 y HU13).** El supervisor asigna un lote desde **Transporte**. El transportista entra en **Mis envíos**, registra la salida y añade controles e incidencias durante el viaje. El supervisor consulta el mismo historial. El recorrido paso a paso está en [la guía de inicio](LEEME-PRIMERO.md).
+El backend Java con Spring Boot utiliza puertos y adaptadores. Los casos de uso dependen de interfaces para identificar al usuario, guardar datos y solicitar predicciones. El dominio contiene las reglas de cosecha, calidad, riesgo y transporte. Spring conecta esas interfaces con sus implementaciones al arrancar.
+
+```mermaid
+flowchart LR
+    Web["React + Vite"] -->|"REST / JSON"| Rest["Controladores Spring"]
+    Web -->|"Inicio de sesión"| Id["Keycloak"]
+    Rest --> Casos["Casos de uso y dominio"]
+    Casos -->|"Puerto de repositorio"| Jdbc["Adaptadores JDBC"]
+    Jdbc --> DB["SQL Server o H2"]
+    Casos -->|"Puerto de predicción"| Pred["Adaptador HTTP"]
+    Pred --> IA["Python · FastAPI + XGBoost"]
+```
+
+Los eventos de negocio se escriben en `outbox_eventos` junto con la operación que los origina. El portal puede reconstruir el historial del lote. La distribución de eventos a un broker externo está pendiente.
+
+## Inicio local
+
+Desde la raíz del repositorio, en Windows con **JDK 17**, **Node.js 24** y **Docker Desktop** con contenedores Linux, ejecuta en PowerShell
+
+```powershell
+.\scripts\Compilar.ps1
+.\scripts\Iniciar-Portal.ps1
+```
+
+El primer comando instala las dependencias de la web, compila con Vite y ejecuta Maven Wrapper para verificar y empaquetar el backend. El segundo inicia el JAR de `backend/target/` y arranca Keycloak si hace falta. Abre el [portal local](http://localhost:8080). Para el primer recorrido, registra un lote como productor y abre **Calidad** como catador. Las cuentas locales y el alta del autenticador están en la [guía de conexiones](docs/CONEXIONES.md).
+
+Por defecto, los lotes se conservan en H2 en archivo y el riesgo se calcula con reglas locales. Para activar SQL Server y el predictor XGBoost, configura las variables de entorno, levanta los servicios con Docker Compose e inicializa el esquema. El modelo incluido se entrenó con datos sintéticos y requiere validación de campo para uso operativo. [Configuración de servicios](docs/CONEXIONES.md) · [Preparación de SQL Server](database/README.md)
+
+## Desarrollo y pruebas
+
+| Componente | Ubicación | Comprobación |
+|---|---|---|
+| Portal React/Vite | `web/` | `npm ci`, `npm test` y `npm run build` |
+| API Spring Boot | `backend/` | Tras compilar la web, `.\mvnw.cmd clean verify` en Windows o `bash ./mvnw clean verify` en Linux |
+| Predicción FastAPI/XGBoost | `ai-service/` | En un entorno virtual Python 3.12, `python -m pip install -r requirements.txt` y `python -m pytest -q` |
+| Infraestructura local | `infra/` | Docker Compose para identidad, persistencia y predicción |
+
+GitHub Actions comprueba portal, backend y servicio de IA en cada push y pull request. La prueba JDBC contra SQL Server se habilita por separado con una base inicializada. [Arquitectura](docs/ARQUITECTURA.md) · [Contrato REST](docs/API.md) · [Modelo de datos](docs/MODELO-DE-DATOS.md) · [Casos de uso](docs/CASOS-DE-USO.md)

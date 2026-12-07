@@ -11,4 +11,4 @@ if ([IO.Path]::GetFullPath($origen).TrimEnd('\') -eq [IO.Path]::GetFullPath($des
 if (Test-Path $destino) { throw "Ya existe $destino. Renómbrelo o elija otra ubicación para evitar sobrescribir trabajo." }
 Copy-Item -LiteralPath $origen -Destination $destino -Recurse
 Write-Host "Proyecto copiado en: $destino"
-Write-Host 'Abra LEEME-PRIMERO.md para comenzar.'
+Write-Host 'Abra README.md para compilar e iniciar el portal.'

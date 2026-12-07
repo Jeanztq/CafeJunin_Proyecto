@@ -2,8 +2,10 @@ param([switch]$OperadorLocal)
 $ErrorActionPreference = 'Stop'
 Push-Location (Join-Path $PSScriptRoot '..')
 try {
-    $jar = 'dist/cafejunin-backend-0.2.0.jar'
-    if (-not (Test-Path -LiteralPath $jar)) { throw 'Falta el JAR. Ejecute scripts/Compilar.ps1.' }
+    $jar = 'backend/target/cafejunin-backend-0.2.0.jar'
+    if (-not (Test-Path -LiteralPath $jar)) {
+        & (Join-Path $PSScriptRoot 'Compilar.ps1')
+    }
     $java = if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME 'bin/java.exe' } else { 'java' }
     $opciones = @()
     if ($OperadorLocal) {

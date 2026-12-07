@@ -1,5 +1,7 @@
 # Scripts de base de datos
 
+La instalación activa usa los cuatro scripts de `sqlserver/`. Docker Compose monta ese directorio y el inicializador aplica los mismos archivos que puedes ejecutar desde SSMS. [Configuración con Docker](../docs/CONEXIONES.md#sql-server-keycloak-y-xgboost-con-docker)
+
 ## Usar una instancia de SQL Server desde Windows
 
 1. En SSMS, conéctate a la instancia elegida y abre los archivos de `database/sqlserver` como consultas. Ejecuta `00_database.sql`, `01_schema.sql`, `02_procedures.sql` y `03_seed.sql`, en ese orden. Crean la base `cafejunin`, sus tablas, los procedimientos y los datos iniciales.
@@ -18,4 +20,4 @@ $env:SPRING_PROFILES_ACTIVE = 'sqlserver'
 
 Con el arranque habitual, el perfil `local` persiste en H2. Al elegir otra base se muestran los datos que contiene esa base. El cambio de perfil no copia los lotes que ya registraste en H2.
 
-Esta carpeta contiene definiciones y datos de ejemplo versionables. SQL Server administra los archivos de datos fuera del repositorio. Las carpetas migrations y dev contienen SQL histórico de PostgreSQL de la primera versión. El perfil local usa H2 en archivo y aplica el esquema incluido en backend/src/main/resources/db/local.sql. El archivo de datos de state queda excluido de Git.
+SQL Server administra sus archivos de datos fuera del repositorio. `migrations/` y `dev/` conservan los scripts históricos de PostgreSQL, fuera del flujo de instalación actual. El perfil `local` aplica el esquema H2 de `backend/src/main/resources/db/local.sql` y guarda los datos en `state/`.

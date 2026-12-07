@@ -23,9 +23,42 @@ Factory no crea procedimientos almacenados. Los procedimientos se definen en T-S
 
 Cada escritura de negocio y su sobre de evento se guardan en la misma unidad de trabajo. Tanto H2 como SQL Server utilizan TransactionTemplate; en memoria se usa snapshot y rollback sincronizado. El servicio de predicción se llama antes de abrir la transacción para evitar mantener bloqueos mientras se espera HTTP.
 
-En HU08, RegistrarCalidadService valida el rol, comprueba el lote y reconoce reintentos por UUID de ficha. Persiste la evaluación y publica EvaluacionCalidadRegistrada a través de PublicarCalidadPort. Spring entrega el evento al consumidor local EncolarCalidadRegistrada, que escribe el sobre en el outbox dentro de la misma transacción. Un fallo del consumidor revierte la ficha. El sobre de calidad versión 2 identifica tanto el lote como la evaluación. Los sobres previos conservan su versión.
+La tabla `outbox_eventos` conserva los eventos pendientes de publicación. El sobre de calidad de versión 2 identifica tanto el lote como la evaluación. Los eventos previos conservan su versión.
 
-La entrega al consumidor local es síncrona. La tabla outbox conserva eventos pendientes para un futuro publicador externo. El flujo de la ficha se ejecuta en un solo backend.
+## Registro de una cata
+
+El portal muestra un puntaje preliminar con los datos del formulario. La API valida la solicitud, toma la identidad de la sesión y delega en `RegistrarCalidadService`, que verifica el rol y calcula el resultado definitivo.
+
+```mermaid
+sequenceDiagram
+    actor Catador
+    participant Web as Portal React
+    participant API as API REST
+    participant Caso as Caso de uso
+    participant Listener as Listener Spring
+    participant BD as Base de datos
+
+    Catador->>Web: Confirma la ficha de cata
+    Web->>API: POST /api/lotes/{id}/evaluaciones
+    API->>Caso: Solicitud validada y cuenta autenticada
+    Caso->>Caso: Verifica el rol y calcula el puntaje
+    Caso->>BD: Consulta el lote y el UUID de la ficha
+    alt Ficha nueva
+        Caso->>BD: Guarda la ficha
+        Caso->>Listener: Publica EvaluacionCalidadRegistrada
+        Listener->>BD: Inserta el evento en el outbox
+        Note over Caso,BD: La ficha y el evento comparten transacción
+        Caso-->>API: Devuelve la ficha registrada
+    else Reintento idéntico
+        Caso-->>API: Devuelve la ficha original
+    else UUID reutilizado con otros datos o cuenta
+        Caso-->>API: Devuelve un error de conflicto
+    end
+    API-->>Web: HTTP 201 con la ficha o 409 por conflicto
+    Web-->>Catador: Muestra el resultado o el error
+```
+
+Spring entrega el evento a `EncolarCalidadRegistrada` de forma síncrona. Si el listener falla, se revierte el guardado de la ficha. El diagrama parte de una solicitud válida, un catador autorizado y un lote existente. El contrato REST detalla los errores de validación y acceso. [Contrato de la API](API.md)
 
 ## Acceso y límites
 

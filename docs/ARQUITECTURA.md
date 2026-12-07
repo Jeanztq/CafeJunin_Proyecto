@@ -1,8 +1,8 @@
 # Arquitectura y patrones
 
-La arquitectura del incremento es híbrida. React se comunica por HTTP con un backend modular en Spring Boot. El núcleo usa arquitectura hexagonal y las operaciones de trazabilidad registran eventos de dominio. El servicio de predicción se puede desplegar por separado. El detalle del lote lee la secuencia de cosecha, cata y, para el supervisor, riesgo y revisión. Los eventos se conservan tanto antes como después de una futura publicación externa.
+React se comunica por HTTP con un backend modular en Spring Boot. El núcleo usa arquitectura hexagonal y las operaciones de trazabilidad registran eventos de dominio. El servicio de predicción se puede desplegar por separado. El detalle del lote presenta los eventos que la cuenta puede consultar según su rol.
 
-El núcleo `domain` y `application` no importa Spring, JDBC ni adaptadores. Los casos de uso dependen de puertos; `infrastructure/configuration` conecta sus implementaciones. Una prueba verifica esa independencia. React y Flutter son clientes separados del mismo backend, con una identidad central prevista para ambos. El móvil aún no autentica ni sincroniza.
+Los casos de uso en `application` dependen del dominio y de puertos. `infrastructure/configuration` conecta los adaptadores con esos puertos. Una prueba comprueba la independencia de `domain` y `application` respecto de Spring, JDBC y los adaptadores. El portal React se incluye en `main`. El cliente Flutter se desarrolla en `feature/mobile`.
 
 | Patrón | Implementación | Propósito |
 |---|---|---|
@@ -29,8 +29,8 @@ La entrega al consumidor local es síncrona. La tabla outbox conserva eventos pe
 
 ## Acceso y límites
 
-Con seguridad activa, JWT verificado → CuentaActualPort → Facade → caso de uso → repositorios/eventos. El productor solo consulta y registra en sus parcelas. Supervisor/catador operan sobre los lotes de una cooperativa. No hay aislamiento entre múltiples cooperativas implementado. El transportista no ve lotes hasta implementar sus asignaciones. La UI oculta módulos y el servidor vuelve a verificar permisos.
+Con seguridad activa, el backend verifica el JWT y aplica los permisos de la cuenta. El productor consulta y registra cosechas en sus parcelas. El supervisor y el catador operan sobre los lotes de una cooperativa. El transportista consulta y actualiza sus envíos asignados. El alcance actual es una sola cooperativa. La interfaz muestra los módulos disponibles para cada rol.
 
-React usa Keycloak con PKCE y token en memoria. No se guardan tokens en localStorage. Cambios de rol efectivos al renovar sesión/token. El arranque local usa una identidad compartida y escucha en 127.0.0.1. Para operación multiusuario se configura OIDC con autorización por rol.
+React usa Keycloak con PKCE y conserva el token en memoria. Los cambios de rol se reflejan al renovar el token o iniciar una sesión. El lanzador usa Keycloak por defecto. El modo explícito `-OperadorLocal` habilita una identidad compartida para pruebas en `127.0.0.1`.
 
-No usar herencia de clases para representar permisos por obligación del diagrama: Usuario es el actor general; las especialidades se expresan como roles de cuenta. Una cuenta puede tener varios roles autorizados y se muestra la unión de módulos.
+Una cuenta puede tener varios roles y acceder a los módulos que esos roles autorizan.

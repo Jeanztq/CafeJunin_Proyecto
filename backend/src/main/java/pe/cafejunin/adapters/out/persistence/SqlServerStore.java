@@ -31,6 +31,7 @@ public final class SqlServerStore extends JdbcStore {
     jdbc.update(q, Arrays.stream(args).map(SqlServerStore::arg).toArray());
   }
 
+  @Override
   public void guardar(Lote l) {
     call(
         "sp_registrar_lote",
@@ -42,6 +43,7 @@ public final class SqlServerStore extends JdbcStore {
         l.peso().kilogramos());
   }
 
+  @Override
   public void guardar(EvaluacionCalidad ficha) {
     var atributos = ficha.atributos();
     call("sp_registrar_calidad", ficha.id(), ficha.loteId(),
@@ -53,6 +55,7 @@ public final class SqlServerStore extends JdbcStore {
         ficha.defectosTaza().graves(), ficha.protocolo(), ficha.umbralEspecialidad());
   }
 
+  @Override
   public void guardar(EvaluacionRiesgo e) {
     call(
         "sp_registrar_riesgo",
@@ -66,10 +69,12 @@ public final class SqlServerStore extends JdbcStore {
         e.generaAlerta());
   }
 
+  @Override
   public void guardar(Alerta a) {
     call("sp_registrar_alerta", a.id(), a.loteId(), a.evaluacionRiesgoId(), a.estado());
   }
 
+  @Override
   public void actualizarPendiente(Alerta a) {
     try {
       call(
@@ -92,19 +97,23 @@ public final class SqlServerStore extends JdbcStore {
     }
   }
 
+  @Override
   public void asignar(Envio e) {
     call("sp_asignar_envio", e.loteId(), e.transportista(), e.asignadoPor(), LocalDateTime.ofInstant(e.asignadoEn(), ZoneOffset.UTC));
   }
 
+  @Override
   public void despachar(Envio e) {
     call("sp_despachar_envio", e.loteId(), LocalDateTime.ofInstant(e.salida(), ZoneOffset.UTC), e.placa(), e.pesoCargaKg());
   }
 
+  @Override
   public void agregar(Envio.Novedad n) {
     call("sp_registrar_novedad_envio", n.loteId(), n.id(), n.tipo().name(), n.lugar(), n.descripcion(),
         LocalDateTime.ofInstant(n.registradaEn(), ZoneOffset.UTC));
   }
 
+  @Override
   public void agregar(EventoDominio e) {
     call(
         "sp_encolar_evento",

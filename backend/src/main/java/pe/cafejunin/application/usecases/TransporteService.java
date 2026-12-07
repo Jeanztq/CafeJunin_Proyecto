@@ -33,11 +33,13 @@ public final class TransporteService implements TransporteUseCase {
     return cuenta;
   }
 
+  @Override
   public List<Transportista> transportistas() {
     permite("SUPERVISOR");
     return viajes.transportistas();
   }
 
+  @Override
   public List<Envio> envios() {
     var cuenta = identidad.actual();
     if (cuenta.tiene("SUPERVISOR")) return viajes.envios(Optional.empty());
@@ -57,12 +59,14 @@ public final class TransporteService implements TransporteUseCase {
     return envio;
   }
 
+  @Override
   public Ficha detalle(UUID id) {
     var cuenta = identidad.actual();
     if (!cuenta.tiene("SUPERVISOR") && !cuenta.tiene("TRANSPORTISTA")) throw new ProhibidoException();
     return tx.ejecutar(() -> new Ficha(visible(id, cuenta, true), lote(id), viajes.novedades(id)));
   }
 
+  @Override
   public Envio asignar(UUID id, String transportista) {
     var supervisor = permite("SUPERVISOR");
     return tx.ejecutar(() -> {
@@ -81,6 +85,7 @@ public final class TransporteService implements TransporteUseCase {
     });
   }
 
+  @Override
   public Envio despachar(UUID id, String placa, BigDecimal peso) {
     var cuenta = permite("TRANSPORTISTA");
     return tx.ejecutar(() -> {
@@ -96,6 +101,7 @@ public final class TransporteService implements TransporteUseCase {
     });
   }
 
+  @Override
   public Novedad registrar(UUID loteId, UUID id, Tipo tipo, String lugar, String descripcion) {
     var cuenta = permite("TRANSPORTISTA");
     return tx.ejecutar(() -> {

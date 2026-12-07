@@ -21,6 +21,7 @@ public final class RevisarAlertaService implements RevisarAlertaUseCase {
     clock = c;
   }
 
+  @Override
   public Alerta ejecutar(
       UUID id,
       UUID operacion,

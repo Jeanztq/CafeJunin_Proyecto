@@ -15,6 +15,7 @@ public final class MedicionPrediccionDecorator implements PrediccionRiesgoPort {
     delegado = p;
   }
 
+  @Override
   public Resultado predecir(double h, double d) {
     long inicio = System.nanoTime();
     llamadas.incrementAndGet();

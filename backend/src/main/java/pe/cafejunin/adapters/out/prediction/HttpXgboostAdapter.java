@@ -21,6 +21,7 @@ public final class HttpXgboostAdapter implements PrediccionRiesgoPort {
     key = k;
   }
 
+  @Override
   public Resultado predecir(double humedad, double horasDemora) {
     try {
       var request =

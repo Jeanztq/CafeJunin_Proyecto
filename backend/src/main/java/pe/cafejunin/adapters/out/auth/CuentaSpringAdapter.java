@@ -16,6 +16,7 @@ public final class CuentaSpringAdapter implements CuentaActualPort {
     seguridad = activa;
   }
 
+  @Override
   public Cuenta actual() {
     if (!seguridad)
       return new Cuenta(

@@ -2,10 +2,14 @@ package pe.cafejunin.application.usecases;
 
 import java.time.Clock;
 import java.time.temporal.ChronoUnit;
+
 import pe.cafejunin.application.ports.input.RegistrarCalidadUseCase;
-import pe.cafejunin.application.ports.output.*;
-import pe.cafejunin.domain.entities.EvaluacionCalidad;
+import pe.cafejunin.application.ports.output.CalidadRepositoryPort;
+import pe.cafejunin.application.ports.output.LoteRepositoryPort;
+import pe.cafejunin.application.ports.output.PublicarCalidadPort;
+import pe.cafejunin.application.ports.output.UnidadTrabajoPort;
 import pe.cafejunin.domain.entities.Cuenta;
+import pe.cafejunin.domain.entities.EvaluacionCalidad;
 import pe.cafejunin.domain.factory.EventoFactory;
 
 public final class RegistrarCalidadService implements RegistrarCalidadUseCase {
@@ -33,6 +37,7 @@ public final class RegistrarCalidadService implements RegistrarCalidadUseCase {
     this.reloj = reloj;
   }
 
+  @Override
   public EvaluacionCalidad ejecutar(Solicitud solicitud, Cuenta catador) {
     if (!catador.tiene("CATADOR")) throw new ProhibidoException();
     double puntaje = solicitud.atributos().subtotalClasico() - solicitud.defectosTaza().penalizacion();

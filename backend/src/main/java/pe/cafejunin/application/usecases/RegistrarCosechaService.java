@@ -20,6 +20,7 @@ public final class RegistrarCosechaService implements RegistrarCosechaUseCase {
     this.reloj = reloj;
   }
 
+  @Override
   public Lote ejecutar(Lote lote) {
     if (lote.fechaCosecha().isAfter(LocalDate.now(reloj)))
       throw new IllegalArgumentException("La cosecha no puede tener fecha futura");

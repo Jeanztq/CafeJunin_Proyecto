@@ -23,21 +23,25 @@ public final class LocalJdbcStore extends JdbcStore {
     return super.ejecutar(operacion);
   }
 
+  @Override
   public void asignar(Envio e) {
     jdbc.update("INSERT INTO dbo.envios(lote_id,transportista,asignado_por,asignado_en) VALUES (?,?,?,?)",
         e.loteId(), e.transportista(), e.asignadoPor(), LocalDateTime.ofInstant(e.asignadoEn(), ZoneOffset.UTC));
   }
 
+  @Override
   public void despachar(Envio e) {
     jdbc.update("UPDATE dbo.envios SET salida=?,placa=?,peso_carga=? WHERE lote_id=?",
         LocalDateTime.ofInstant(e.salida(), ZoneOffset.UTC), e.placa(), e.pesoCargaKg(), e.loteId());
   }
 
+  @Override
   public void agregar(Envio.Novedad n) {
     jdbc.update("INSERT INTO dbo.novedades_envio(lote_id,id,tipo,lugar,descripcion,registrada_en) VALUES (?,?,?,?,?,?)",
         n.loteId(), n.id(), n.tipo().name(), n.lugar(), n.descripcion(), LocalDateTime.ofInstant(n.registradaEn(), ZoneOffset.UTC));
   }
 
+  @Override
   public void guardar(Lote l) {
     jdbc.update("""
         INSERT INTO dbo.lotes (id, parcela_id, fecha_cosecha, variedad, tipo_recoleccion, peso_kg)
@@ -45,6 +49,7 @@ public final class LocalJdbcStore extends JdbcStore {
         l.variedad().name(), l.tipoRecoleccion().name(), l.peso().kilogramos());
   }
 
+  @Override
   public void guardar(EvaluacionCalidad ficha) {
     var a = ficha.atributos();
     jdbc.update("""
@@ -63,6 +68,7 @@ public final class LocalJdbcStore extends JdbcStore {
         ficha.protocolo(), ficha.umbralEspecialidad());
   }
 
+  @Override
   public void guardar(EvaluacionRiesgo e) {
     jdbc.update("""
         INSERT INTO dbo.evaluaciones_riesgo
@@ -71,11 +77,13 @@ public final class LocalJdbcStore extends JdbcStore {
         e.probabilidad().valor(), e.modelo(), e.simulada(), e.generaAlerta());
   }
 
+  @Override
   public void guardar(Alerta a) {
     jdbc.update("INSERT INTO dbo.alertas (id,lote_id,riesgo_id,estado) VALUES (?,?,?,?)",
         a.id(), a.loteId(), a.evaluacionRiesgoId(), a.estado());
   }
 
+  @Override
   public void actualizarPendiente(Alerta a) {
     int filas = jdbc.update("""
         UPDATE dbo.alertas SET estado=?,motivo=?,instruccion=?,responsable=?,revisada_en=?,operacion_id=?
@@ -84,6 +92,7 @@ public final class LocalJdbcStore extends JdbcStore {
     if (filas != 1) throw new ConflictoException("La alerta ya fue revisada");
   }
 
+  @Override
   public void agregar(EventoDominio e) {
     jdbc.update("""
         INSERT INTO dbo.outbox_eventos (id,tipo,agregado_id,ocurrido_en,version,evaluacion_id)

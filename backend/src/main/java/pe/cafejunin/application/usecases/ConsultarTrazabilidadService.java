@@ -14,10 +14,12 @@ public final class ConsultarTrazabilidadService implements ConsultarTrazabilidad
     this.riesgos = riesgos;
   }
 
+  @Override
   public List<Lote> lotes() {
     return lotes.listarLotes();
   }
 
+  @Override
   public List<Alerta> alertas() {
     return riesgos.listarAlertas();
   }

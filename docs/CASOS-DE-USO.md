@@ -1,4 +1,4 @@
-# Criterios de aceptación del incremento
+# Casos de uso y criterios de aceptación
 
 Convención: GIVEN–WHEN–THEN (Dado–Cuando–Entonces).
 

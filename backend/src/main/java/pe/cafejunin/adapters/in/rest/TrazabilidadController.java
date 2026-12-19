@@ -77,6 +77,8 @@ public class TrazabilidadController {
         realm,
         "clientId",
         client,
+        "entorno",
+        env.getProperty("app.campo.entorno", env.matchesProfiles("sqlserver") ? "sqlserver" : "local"),
         "predictor",
         predictor);
   }

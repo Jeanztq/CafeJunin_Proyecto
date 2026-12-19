@@ -11,6 +11,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { api } from "./api";
+import { colaCosechas } from "./pendientes";
 import Transporte from "./Transporte";
 import Alertas, { porcentaje } from "./Alertas";
 import Calidad, { ResultadoCalidad } from "./Calidad";
@@ -54,7 +55,19 @@ export default function App({ config, identity }) {
     [loading, setLoading] = useState(true),
     [result, setResult] = useState(null);
   const [lotId, setLotId] = useState(() => crypto.randomUUID()),
+    [pendientes, setPendientes] = useState([]),
     [selected, setSelected] = useState(null);
+  const cola = colaCosechas(config, account?.subject);
+  useEffect(() => {
+    setPendientes([]);
+    if (account?.subject && account.roles.includes("PRODUCTOR")) {
+      try {
+        setPendientes(cola.leer());
+      } catch (e) {
+        setError(e.message);
+      }
+    }
+  }, [account?.subject, config.entorno, config.url, config.realm]);
   const actualizarAlerta = useCallback((actualizada) => {
     setAlerts((anteriores) =>
       anteriores.map((a) => (a.id === actualizada.id ? actualizada : a)),
@@ -124,18 +137,48 @@ export default function App({ config, identity }) {
       setBusy(false);
     }
   }
-  async function submit(e, type) {
-    e.preventDefault();
-    const f = Object.fromEntries(new FormData(e.currentTarget));
+  async function enviarCosecha(lote, reintento = false) {
     await action(async () => {
-      if (type === "cosecha") {
-        await api("/lotes", {
+      let respuesta;
+      try {
+        respuesta = await api("/lotes", {
           method: "POST",
-          body: JSON.stringify({ ...f, id: lotId, pesoKg: Number(f.pesoKg) }),
+          body: JSON.stringify(lote),
+          signal: AbortSignal.timeout(15000),
         });
+        if (respuesta?.id !== lote.id) throw new Error("Sin confirmación");
+      } catch (e) {
+        if (e.status && e.status < 500 && e.status !== 401) throw e;
+        if (reintento)
+          throw new Error(
+            "Sin confirmación. La cosecha sigue pendiente. Comprueba la conexión y tu sesión.",
+          );
+        cola.guardar(lote);
+        setPendientes((actuales) => [...actuales, lote]);
+        setLotId(crypto.randomUUID());
+        setPage("Lotes");
+        setNotice(
+          "Cosecha guardada en este navegador. Sincronízala cuando recuperes la conexión.",
+        );
+        return;
+      }
+      if (reintento) {
+        cola.quitar(lote.id);
+        setPendientes((actuales) => actuales.filter((p) => p.id !== lote.id));
+      } else {
         setLotId(crypto.randomUUID());
         setPage("Lotes");
       }
+      setNotice("Cosecha confirmada por el servidor.");
+      setLots((prev) => [respuesta, ...prev.filter((l) => l.id !== lote.id)]);
+    }, false);
+  }
+  async function submit(e, type) {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(e.currentTarget));
+    if (type === "cosecha")
+      return enviarCosecha({ ...f, id: lotId, pesoKg: Number(f.pesoKg) });
+    await action(async () => {
       if (type === "riesgo") {
         setResult(null);
         setResult(
@@ -352,11 +395,40 @@ export default function App({ config, identity }) {
               <div className="section-title">
                 <h2>Lotes registrados</h2>
                 {can("PRODUCTOR") && (
-                  <button onClick={() => setPage("Cosecha")}>
+                  <button disabled={busy} onClick={() => setPage("Cosecha")}>
                     Registrar cosecha
                   </button>
                 )}
               </div>
+              {can("PRODUCTOR") && pendientes.length > 0 && (
+                <div
+                  className="pendientes"
+                  role="region"
+                  aria-label="Cosechas pendientes"
+                >
+                  <h3>Pendientes de sincronizar ({pendientes.length})</h3>
+                  {pendientes.map((l) => (
+                    <div key={l.id}>
+                      <span>
+                        <strong>
+                          {parcels.find((p) => p.id === l.parcelaId)?.nombre ||
+                            short(l.parcelaId)}
+                        </strong>
+                        {" · "}
+                        {l.fechaCosecha}
+                        <br />
+                        {l.variedad} · {l.pesoKg} kg · {short(l.id)}
+                      </span>
+                      <button
+                        disabled={busy}
+                        onClick={() => enviarCosecha(l, true)}
+                      >
+                        Sincronizar
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
               {lots.length === 0 ? (
                 <p className="empty">
                   No hay lotes disponibles para tu cuenta.
@@ -463,7 +535,8 @@ export default function App({ config, identity }) {
                 Volver a lotes
               </button>
               <p className="muted">
-                El lote conserva su identificador si reintentas el envío.
+                Si se interrumpe la conexión, la cosecha quedará pendiente en
+                este navegador. Podrás sincronizarla desde Lotes.
               </p>
               <form onSubmit={(e) => submit(e, "cosecha")}>
                 <Field label="Parcela">

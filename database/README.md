@@ -2,6 +2,25 @@
 
 La instalación activa usa los cuatro scripts de `sqlserver/`. Docker Compose monta ese directorio y el inicializador aplica los mismos archivos que puedes ejecutar desde SSMS. [Configuración con Docker](../docs/CONEXIONES.md#sql-server-keycloak-y-xgboost-con-docker)
 
+## SQL Express con autenticación de Windows
+
+Esta opción local requiere la instancia `.\SQLEXPRESS` con TCP/IP activo, `sqlcmd`, JDK x64 y permisos para crear la base y consultar los puertos de la instancia. El acceso al portal mantiene las cuentas de Keycloak. Desde la raíz del proyecto, prepara la base una vez y después inicia el portal.
+
+```powershell
+.\scripts\Preparar-SqlExpress.ps1
+.\INICIAR-CAFE-JUNIN.cmd -SqlExpress
+```
+
+La preparación descarga el controlador de autenticación de Microsoft en `state/jdbc`, verifica la firma y aplica esquema, procedimientos y datos iniciales en una transacción sobre `cafejunin_campo`. Esta base es independiente de `cafejunin` y H2. El inicio detecta el puerto TCP y usa la identidad de Windows del proceso Java. La confianza en el certificado local se limita a este modo de desarrollo.
+
+Para los siguientes arranques basta el segundo comando. Sin `-SqlExpress`, el inicio predeterminado sigue usando H2. Comprueba que [la configuración](http://localhost:8080/api/config) indique `sqlexpress-campo`. Después de guardar una cosecha, puedes comprobar su registro y sus eventos desde SSMS.
+
+```sql
+USE cafejunin_campo;
+SELECT id, parcela_id FROM dbo.lotes;
+SELECT agregado_id, tipo FROM dbo.outbox_eventos;
+```
+
 ## Usar una instancia de SQL Server desde Windows
 
 1. En SSMS, conéctate a la instancia elegida y abre los archivos de `database/sqlserver` como consultas. Ejecuta `00_database.sql`, `01_schema.sql`, `02_procedures.sql` y `03_seed.sql`, en ese orden. Crean la base `cafejunin`, sus tablas, los procedimientos y los datos iniciales.

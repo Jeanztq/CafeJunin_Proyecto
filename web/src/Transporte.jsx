@@ -173,26 +173,40 @@ function Ficha({ loteId, cuenta, volver }) {
   const [incidencia, setIncidencia] = useState(false);
   const [confirmacion, setConfirmacion] = useState("");
   const [operacion, setOperacion] = useState(() => crypto.randomUUID());
+  const seguimiento =
+    cuenta.roles.includes("SUPERVISOR") &&
+    !cuenta.roles.includes("TRANSPORTISTA");
   useEffect(() => {
     let vigente = true;
+    let temporizador;
     setError("");
-    setFicha(null);
-    api(ruta)
-      .then((f) => {
+    async function consultar() {
+      try {
+        const f = await api(ruta);
         if (!vigente) return;
+        setError("");
         setFicha(f);
         const siguiente = crypto.randomUUID();
         setOperacion((id) =>
           f.novedades.some((n) => n.id === id) ? siguiente : id,
         );
-      })
-      .catch((e) => {
-        if (vigente) setError(e.message);
-      });
+      } catch (e) {
+        if (!vigente) return;
+        if (e.status === 401 || e.status === 403) {
+          setFicha(null);
+          setError(e.message);
+          return;
+        }
+        setError("No se pudo actualizar el trayecto. " + e.message);
+      }
+      if (vigente && seguimiento) temporizador = setTimeout(consultar, 15000);
+    }
+    consultar();
     return () => {
       vigente = false;
+      clearTimeout(temporizador);
     };
-  }, [ruta, intento]);
+  }, [ruta, intento, seguimiento]);
 
   async function registrar(e) {
     e.preventDefault();
@@ -272,7 +286,10 @@ function Ficha({ loteId, cuenta, volver }) {
               </button>
             )}
           </div>
-          <ol className="movimientos">
+          {seguimiento && !error && (
+            <small>El historial se actualiza cada 15 segundos.</small>
+          )}
+          <ol className="movimientos" aria-live="polite">
             <li>Asignación · {fecha(ficha.envio.asignadoEn)}</li>
             {ficha.envio.salida && (
               <li>

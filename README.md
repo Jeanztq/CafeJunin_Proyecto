@@ -39,6 +39,14 @@ El primer comando instala las dependencias de la web, compila con Vite y ejecuta
 
 Por defecto, los lotes se conservan en H2 en archivo y el riesgo se calcula con reglas locales. Para activar SQL Server y el predictor XGBoost, configura las variables de entorno, levanta los servicios con Docker Compose e inicializa el esquema. El modelo incluido se entrenó con datos sintéticos y requiere validación de campo para uso operativo. [Configuración de servicios](docs/CONEXIONES.md) · [Preparación de SQL Server](database/README.md)
 
+### Registro en campo
+
+En Windows puedes usar [SQL Express con tu cuenta de Windows](database/README.md#sql-express-con-autenticación-de-windows) y mantener los datos de campo separados de H2. Una vez preparada la base, inicia con `.\INICIAR-CAFE-JUNIN.cmd -SqlExpress`.
+
+El productor debe abrir **Lotes → Registrar cosecha** con conexión para cargar sus parcelas. Si se pierde la conexión al guardar, el portal conserva el lote en ese navegador. Al volver a tener red, entra con la misma cuenta y pulsa **Sincronizar** en **Lotes**. Cada reintento utiliza el mismo identificador para evitar duplicados.
+
+El almacenamiento del navegador es local, sin cifrado adicional. Usa un dispositivo propio y evita borrar los datos del sitio antes de sincronizar. El arranque del portal y el inicio de sesión requieren conexión al servidor.
+
 ## Desarrollo y pruebas
 
 | Componente | Ubicación | Comprobación |

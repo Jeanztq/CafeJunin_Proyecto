@@ -12,7 +12,53 @@ import { api } from "./api";
 vi.mock("./api", () => ({ api: vi.fn() }));
 afterEach(() => {
   cleanup();
+  localStorage.clear();
   vi.resetAllMocks();
+});
+test("recupera la cosecha solo para su productor y reintenta con el mismo ID", async () => {
+  let subject = "ana";
+  const solicitudes = [];
+  api.mockImplementation(async (path, options) => {
+    if (path === "/me")
+      return { nombre: subject, subject, roles: ["PRODUCTOR"] };
+    if (path === "/parcelas")
+      return [{ id: "p1", propietarioSubject: subject, nombre: "Mirador" }];
+    if (!options) return [];
+    const lote = JSON.parse(options.body);
+    solicitudes.push(lote);
+    if (solicitudes.length < 3) throw new TypeError("Sin red");
+    return { ...lote, peso: { kilogramos: lote.pesoKg } };
+  });
+  async function abrir() {
+    render(<App config={{ seguridadActiva: false, entorno: "campo" }} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Lotes" }));
+  }
+  await abrir();
+  fireEvent.click(screen.getByText("Registrar cosecha"));
+  fireEvent.change(screen.getByRole("combobox", { name: /Parcela/ }), {
+    target: { value: "p1" },
+  });
+  fireEvent.change(screen.getByLabelText("Fecha de cosecha"), {
+    target: { value: "2025-02-01" },
+  });
+  fireEvent.change(screen.getByLabelText("Peso neto (kg)"), {
+    target: { value: "12.5" },
+  });
+  fireEvent.click(screen.getByText("Guardar cosecha"));
+  await screen.findByText("Sincronizar");
+  cleanup();
+  subject = "luis";
+  await abrir();
+  expect(screen.queryByText("Sincronizar")).toBeNull();
+  cleanup();
+  subject = "ana";
+  await abrir();
+  fireEvent.click(await screen.findByText("Sincronizar"));
+  await screen.findByText(/sigue pendiente/);
+  fireEvent.click(screen.getByText("Sincronizar"));
+  await screen.findByText("12.5 kg");
+  expect(solicitudes).toEqual(Array(3).fill(solicitudes[0]));
+  expect(localStorage.length).toBe(0);
 });
 function mock(role) {
   api.mockImplementation((path) =>

@@ -1,4 +1,4 @@
-param([switch]$OperadorLocal)
+param([switch]$OperadorLocal, [switch]$SqlExpress)
 $ErrorActionPreference = 'Stop'
 Push-Location (Join-Path $PSScriptRoot '..')
 try {
@@ -8,8 +8,30 @@ try {
     }
     $java = if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME 'bin/java.exe' } else { 'java' }
     $opciones = @()
+    $opcionesJava = @()
+    if ($SqlExpress) {
+        $puerto = & sqlcmd.exe -S '.\SQLEXPRESS' -E -C -b -h -1 -W -Q "SET NOCOUNT ON; SELECT DISTINCT port FROM sys.dm_tcp_listener_states WHERE type_desc='TSQL' AND state_desc='ONLINE' AND ip_address='0.0.0.0'"
+        if ($LASTEXITCODE -ne 0 -or @($puerto).Count -ne 1 -or $puerto -notmatch '^\d+$') {
+            throw 'No se pudo detectar el puerto TCP de SQLEXPRESS. Revise sqlcmd y los permisos de Windows.'
+        }
+        $directorio = Join-Path (Get-Location) 'state/jdbc'
+        $dll = Join-Path $directorio 'mssql-jdbc_auth-12.10.2.x64.dll'
+        if (-not (Test-Path -LiteralPath $dll)) {
+            throw 'Falta el controlador de autenticacion de Windows. Consulte database/README.md.'
+        }
+        Import-Module (Join-Path $PSHOME 'Modules/Microsoft.PowerShell.Security/Microsoft.PowerShell.Security.psd1')
+        $firma = Get-AuthenticodeSignature -LiteralPath $dll
+        if ($firma.Status -ne 'Valid' -or $firma.SignerCertificate.Subject -notmatch '^CN=Microsoft Corporation,') {
+            throw 'No se pudo verificar la firma de Microsoft del controlador JDBC.'
+        }
+        $opcionesJava = @("-Djava.library.path=$directorio")
+        $opciones += @('--spring.profiles.active=sqlserver', '--app.campo.entorno=sqlexpress-campo',
+            "--spring.datasource.url=jdbc:sqlserver://localhost:$puerto;databaseName=cafejunin_campo;integratedSecurity=true;encrypt=true;trustServerCertificate=true",
+            '--spring.datasource.username=', '--spring.datasource.password=')
+        Write-Host "SQL Express local en el puerto $puerto (cafejunin_campo) con autenticacion de Windows."
+    }
     if ($OperadorLocal) {
-        $opciones = @('--app.security.enabled=false', '--server.address=127.0.0.1')
+        $opciones += @('--app.security.enabled=false', '--server.address=127.0.0.1')
         Write-Host 'Acceso de operador local en este equipo.'
     } else {
         $url = if ($env:KEYCLOAK_URL) { $env:KEYCLOAK_URL.TrimEnd('/') } else { 'http://localhost:8081' }
@@ -42,9 +64,9 @@ try {
                 Start-Sleep -Seconds 2
             }
         }
-        $opciones = @('--app.security.enabled=true', "--app.keycloak.url=$url")
+        $opciones += @('--app.security.enabled=true', "--app.keycloak.url=$url")
         Write-Host 'Acceso por cuenta habilitado.'
     }
-    & $java -jar $jar @args @opciones
+    & $java @opcionesJava -jar $jar @args @opciones
     if ($LASTEXITCODE -ne 0) { throw "El portal termino con codigo $LASTEXITCODE. Si el puerto esta ocupado, cierre la instancia anterior." }
 } finally { Pop-Location }

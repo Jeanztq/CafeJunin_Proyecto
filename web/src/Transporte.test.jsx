@@ -1,10 +1,63 @@
 import React from "react";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { act, render, screen, fireEvent } from "@testing-library/react";
 import { test, expect, vi } from "vitest";
 import Transporte from "./Transporte";
 import { api } from "./api";
 
 vi.mock("./api", () => ({ api: vi.fn() }));
+
+test("la ficha del supervisor incorpora novedades y deja de consultar al cerrar", async () => {
+  vi.useFakeTimers();
+  const envio = { loteId: "ruta-01", asignadoEn: "2026-12-18T10:00:00Z" };
+  const ficha = {
+    envio,
+    lote: { variedad: "BOURBON", peso: { kilogramos: 12 } },
+    novedades: [],
+  };
+  api.mockReset();
+  api
+    .mockResolvedValueOnce([envio])
+    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce(ficha)
+    .mockResolvedValueOnce({
+      ...ficha,
+      novedades: [
+        {
+          id: "paso",
+          tipo: "CONTROL",
+          lugar: "Satipo",
+          registradaEn: envio.asignadoEn,
+        },
+        {
+          id: "desvio",
+          tipo: "DESVIO",
+          lugar: "Pichanaqui",
+          descripcion: "Obras en la vía",
+          registradaEn: envio.asignadoEn,
+        },
+      ],
+    });
+  try {
+    const vista = render(
+      <Transporte cuenta={{ roles: ["SUPERVISOR"] }} lotes={[]} />,
+    );
+    await act(async () => {});
+    await act(async () => {
+      fireEvent.click(screen.getByText("Ver envío"));
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(15000);
+    });
+    expect(screen.getByText("Control de ruta · Satipo")).toBeTruthy();
+    expect(screen.getByText("Obras en la vía")).toBeTruthy();
+    vista.unmount();
+    await vi.advanceTimersByTimeAsync(15000);
+    expect(api).toHaveBeenCalledTimes(4);
+  } finally {
+    vi.useRealTimers();
+    api.mockReset();
+  }
+});
 
 test("el supervisor actualiza el trayecto abierto y lee la incidencia del transportista", async () => {
   const envio = {

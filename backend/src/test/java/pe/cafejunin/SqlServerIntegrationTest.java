@@ -41,7 +41,9 @@ class SqlServerIntegrationTest {
                   .recoleccion(Lote.TipoRecoleccion.SELECTIVA)
                   .peso(BigDecimal.TEN)
                   .build();
-          new RegistrarCosechaService(store, store, store, clock).ejecutar(l);
+          var cosechas = new RegistrarCosechaService(store, store, store, clock);
+          cosechas.ejecutar(l);
+          assertEquals(l, cosechas.ejecutar(l));
           var calidad = new RegistrarCalidadService(store, store, store::agregar, store, clock, 80);
           var catador = new Cuenta("q1", "Ana", Set.of("CATADOR"), false);
           var solicitud = new Solicitud(UUID.randomUUID(), id, 0, 1, new pe.cafejunin.domain.valueobjects.DefectosTaza(1, 0),

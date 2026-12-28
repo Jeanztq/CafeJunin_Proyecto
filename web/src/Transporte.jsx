@@ -3,6 +3,10 @@ import { api } from "./api";
 
 const base = "/transporte/envios";
 const corto = (id) => id.slice(0, 8);
+const estadoEnvio = (envio) =>
+  envio.recepcion ? "Recibido" : envio.salida ? "En tránsito" : "Por despachar";
+const kg = (peso) => Number(peso).toFixed(3) + " kg";
+const diferencia = (peso) => (peso > 0 ? "+" : "") + kg(peso);
 const tipos = {
   CONTROL: "Control de ruta",
   DESVIO: "Desvío",
@@ -136,9 +140,7 @@ function Lista({ supervisor, lotes, abrir }) {
             {lista.envios.map((envio) => (
               <article className="alert-row" key={envio.loteId}>
                 <div>
-                  <span className="pill">
-                    {envio.salida ? "En tránsito" : "Por despachar"}
-                  </span>
+                  <span className="pill">{estadoEnvio(envio)}</span>
                   <h3>Lote {corto(envio.loteId)}</h3>
                   {supervisor && (
                     <p>
@@ -185,7 +187,10 @@ function Ficha({ loteId, cuenta, volver }) {
         const f = await api(ruta);
         if (!vigente) return;
         setError("");
-        setFicha(f);
+        setFicha((anterior) =>
+          anterior?.envio.recepcion && !f.envio.recepcion ? anterior : f,
+        );
+        if (f.envio.recepcion) return;
         const siguiente = crypto.randomUUID();
         setOperacion((id) =>
           f.novedades.some((n) => n.id === id) ? siguiente : id,
@@ -273,7 +278,7 @@ function Ficha({ loteId, cuenta, volver }) {
           </h2>
           <p>
             {ficha.lote.peso.kilogramos} kg de cosecha ·{" "}
-            {ficha.envio.salida ? "En tránsito" : "Por despachar"}
+            {estadoEnvio(ficha.envio)}
           </p>
           <div className="section-title">
             <h3>Historial del trayecto</h3>
@@ -286,7 +291,7 @@ function Ficha({ loteId, cuenta, volver }) {
               </button>
             )}
           </div>
-          {seguimiento && !error && (
+          {seguimiento && !error && !ficha.envio.recepcion && (
             <small>El historial se actualiza cada 15 segundos.</small>
           )}
           <ol className="movimientos" aria-live="polite">
@@ -312,13 +317,35 @@ function Ficha({ loteId, cuenta, volver }) {
                 {n.descripcion && <p>{n.descripcion}</p>}
               </li>
             ))}
+            {ficha.envio.recepcion && (
+              <li>
+                <strong>Recepción en {ficha.envio.recepcion.destino}</strong> ·{" "}
+                {fecha(ficha.envio.recepcion.recibidoEn)}
+              </li>
+            )}
           </ol>
+          {ficha.envio.recepcion ? (
+            <Comprobante envio={ficha.envio} />
+          ) : (
+            cuenta.roles.includes("SUPERVISOR") &&
+            ficha.envio.salida && (
+              <Recepcion
+                envio={ficha.envio}
+                confirmar={async (datos) => {
+                  const envio = await guardar(ruta + "/recepcion", datos);
+                  setFicha((actual) => ({ ...actual, envio }));
+                  setError("");
+                  setConfirmacion("Recepción registrada. Envío cerrado.");
+                }}
+              />
+            )
+          )}
           {confirmacion && (
             <p className="success" role="status">
               {confirmacion}
             </p>
           )}
-          {conductor && (
+          {conductor && !ficha.envio.recepcion && (
             <form
               key={ficha.envio.salida ? "ruta" : "salida"}
               onSubmit={registrar}
@@ -447,5 +474,182 @@ function Ficha({ loteId, cuenta, volver }) {
         </>
       )}
     </section>
+  );
+}
+
+function Comprobante({ envio }) {
+  const r = envio.recepcion;
+  return (
+    <div className="recepcion">
+      <h3>Envío cerrado · {r.destino}</h3>
+      <p>
+        El café se recibió{" "}
+        {r.estado === "CONFORME" ? "conforme" : "con observaciones"}.
+      </p>
+      <div className="pesos">
+        <span>
+          Despachado <strong>{kg(envio.pesoCargaKg)}</strong>
+        </span>
+        <span>
+          Recibido <strong>{kg(r.pesoRecibidoKg)}</strong>
+        </span>
+        <span>
+          Diferencia <strong>{diferencia(r.diferenciaKg)}</strong>
+        </span>
+      </div>
+      {r.observaciones && <p>{r.observaciones}</p>}
+    </div>
+  );
+}
+
+function Recepcion({ envio, confirmar }) {
+  const [peso, cambiarPeso] = useState("");
+  const [estado, cambiarEstado] = useState("");
+  const [error, mostrarError] = useState("");
+  const [ocupado, bloquear] = useState(false);
+  const [revision, revisar] = useState(null);
+  const valor = peso.trim().replace(",", ".");
+  const valido = /^\d{1,8}(\.\d{1,3})?$/.test(valor) && Number(valor) > 0;
+  const delta = valido
+    ? (Math.round(Number(valor) * 1000) -
+        Math.round(envio.pesoCargaKg * 1000)) /
+      1000
+    : null;
+  const requiereNota = estado === "OBSERVADO" || (valido && delta !== 0);
+
+  async function enviar(e) {
+    e.preventDefault();
+    if (ocupado) return;
+    mostrarError("");
+    if (!revision) {
+      const f = new FormData(e.currentTarget);
+      const destino = f.get("destino").trim();
+      const observaciones = f.get("observaciones").trim();
+      if (!destino || !valido || !estado)
+        return mostrarError(
+          "Completa el destino, el peso positivo con hasta tres decimales y el estado del café.",
+        );
+      if (requiereNota && !observaciones)
+        return mostrarError(
+          "Explica la diferencia de peso o el estado del café.",
+        );
+      revisar({
+        destino,
+        pesoRecibidoKg: Number(valor),
+        estado,
+        observaciones,
+      });
+      return;
+    }
+    bloquear(true);
+    try {
+      await confirmar(revision);
+    } catch (e) {
+      mostrarError(e.message || "No se pudo confirmar la recepción.");
+    } finally {
+      bloquear(false);
+    }
+  }
+  return (
+    <form className="recepcion" onSubmit={enviar}>
+      <h3>Recepción en destino</h3>
+      <fieldset disabled={!!revision} hidden={!!revision}>
+        <div className="form-grid">
+          <label>
+            Destino
+            <input
+              name="destino"
+              placeholder="Centro de acopio o almacén"
+              required
+              maxLength={160}
+            />
+          </label>
+          <label>
+            Peso recibido (kg)
+            <input
+              inputMode="decimal"
+              required
+              value={peso}
+              onChange={(e) => cambiarPeso(e.target.value)}
+              placeholder="0,000"
+            />
+          </label>
+          <label>
+            Estado del café
+            <select
+              required
+              value={estado}
+              onChange={(e) => cambiarEstado(e.target.value)}
+            >
+              <option value="" disabled>
+                Selecciona el estado
+              </option>
+              <option value="CONFORME">Conforme</option>
+              <option value="OBSERVADO">Observado</option>
+            </select>
+          </label>
+        </div>
+        <label>
+          Observaciones {requiereNota ? "(obligatorias)" : "(opcionales)"}
+          <textarea
+            name="observaciones"
+            maxLength={1000}
+            required={requiereNota}
+            placeholder="Describe el estado del café o explica la diferencia de peso"
+          />
+        </label>
+      </fieldset>
+      {revision && (
+        <div>
+          <strong>
+            {revision.destino} ·{" "}
+            {estado === "CONFORME" ? "Conforme" : "Observado"}
+          </strong>
+          <p>{revision.observaciones}</p>
+          <p>
+            Al confirmar, se cerrará el envío y no se podrán registrar más
+            movimientos.
+          </p>
+        </div>
+      )}
+      <div className="pesos" aria-live="polite">
+        <span>
+          Despachado <strong>{kg(envio.pesoCargaKg)}</strong>
+        </span>
+        <span>
+          Recibido <strong>{valido ? kg(valor) : "—"}</strong>
+        </span>
+        <span>
+          Diferencia <strong>{valido ? diferencia(delta) : "—"}</strong>
+        </span>
+      </div>
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+      <div className="section-title">
+        {revision && (
+          <button
+            type="button"
+            className="secondary"
+            disabled={ocupado}
+            onClick={() => {
+              revisar(null);
+              mostrarError("");
+            }}
+          >
+            Corregir datos
+          </button>
+        )}
+        <button disabled={ocupado} type="submit">
+          {ocupado
+            ? "Guardando…"
+            : revision
+              ? "Confirmar recepción y cerrar envío"
+              : "Revisar recepción"}
+        </button>
+      </div>
+    </form>
   );
 }

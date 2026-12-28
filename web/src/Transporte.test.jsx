@@ -166,3 +166,59 @@ test("el paso normal admite solo el lugar y la incidencia exige problema y descr
     descripcion: "Vía bloqueada",
   });
 });
+
+test("el supervisor revisa la diferencia antes de cerrar y ve el comprobante", async () => {
+  const envio = {
+    loteId: "envio-01",
+    asignadoEn: "2026-12-18T10:00:00Z",
+    salida: "2026-12-18T12:00:00Z",
+    placa: "JUN-123",
+    pesoCargaKg: 120.5,
+  };
+  const ficha = {
+    envio,
+    lote: { variedad: "BOURBON", peso: { kilogramos: 125 } },
+    novedades: [],
+  };
+  const datos = {
+    destino: "Huancayo",
+    pesoRecibidoKg: 120.25,
+    estado: "OBSERVADO",
+    observaciones: "Un saco húmedo",
+  };
+  api.mockReset();
+  api
+    .mockResolvedValueOnce([envio])
+    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce(ficha)
+    .mockResolvedValueOnce({
+      ...envio,
+      recepcion: {
+        ...datos,
+        recibidoEn: "2026-12-18T15:00:00Z",
+        diferenciaKg: -0.25,
+      },
+    });
+  render(<Transporte cuenta={{ roles: ["SUPERVISOR"] }} lotes={[]} />);
+  fireEvent.click(await screen.findByText("Ver envío"));
+  fireEvent.change(await screen.findByLabelText("Destino"), {
+    target: { value: datos.destino },
+  });
+  fireEvent.change(screen.getByLabelText("Peso recibido (kg)"), {
+    target: { value: "120,250" },
+  });
+  fireEvent.change(screen.getByLabelText("Estado del café"), {
+    target: { value: datos.estado },
+  });
+  expect(screen.getByText("-0.250 kg")).toBeTruthy();
+  const nota = screen.getByLabelText(/Observaciones/);
+  expect(nota.required).toBe(true);
+  fireEvent.change(nota, { target: { value: datos.observaciones } });
+  fireEvent.click(screen.getByText("Revisar recepción"));
+  expect(api).toHaveBeenCalledTimes(3);
+  fireEvent.click(screen.getByText("Confirmar recepción y cerrar envío"));
+  await screen.findByText("Envío cerrado · Huancayo");
+  expect(api.mock.calls[3][0]).toBe("/transporte/envios/envio-01/recepcion");
+  expect(JSON.parse(api.mock.calls[3][1].body)).toEqual(datos);
+  expect(screen.queryByText("Revisar recepción")).toBeNull();
+});

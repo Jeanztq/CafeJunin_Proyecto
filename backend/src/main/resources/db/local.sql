@@ -67,3 +67,19 @@ CREATE TABLE IF NOT EXISTS dbo.novedades_envio (
 INSERT INTO dbo.transportistas(subject_id,nombre)
 SELECT 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa4','Transportista de Satipo'
 WHERE NOT EXISTS (SELECT 1 FROM dbo.transportistas WHERE subject_id='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa4');
+
+ALTER TABLE dbo.envios ADD COLUMN IF NOT EXISTS destino VARCHAR(160);
+ALTER TABLE dbo.envios ADD COLUMN IF NOT EXISTS peso_recibido DECIMAL(11,3);
+ALTER TABLE dbo.envios ADD COLUMN IF NOT EXISTS estado_cafe VARCHAR(12);
+ALTER TABLE dbo.envios ADD COLUMN IF NOT EXISTS observaciones VARCHAR(1000);
+ALTER TABLE dbo.envios ADD COLUMN IF NOT EXISTS recibido_por VARCHAR(255);
+ALTER TABLE dbo.envios ADD COLUMN IF NOT EXISTS recibido_en TIMESTAMP;
+ALTER TABLE dbo.envios ADD CONSTRAINT IF NOT EXISTS ck_envios_recepcion CHECK (
+  (recibido_en IS NULL AND destino IS NULL AND peso_recibido IS NULL AND estado_cafe IS NULL
+   AND observaciones IS NULL AND recibido_por IS NULL)
+  OR (recibido_en IS NOT NULL AND salida IS NOT NULL AND recibido_en >= salida
+   AND destino IS NOT NULL AND CHAR_LENGTH(TRIM(destino)) > 0 AND peso_recibido IS NOT NULL AND peso_recibido > 0
+   AND estado_cafe IS NOT NULL AND estado_cafe IN ('CONFORME','OBSERVADO')
+   AND recibido_por IS NOT NULL AND observaciones IS NOT NULL
+   AND ((estado_cafe='CONFORME' AND peso_recibido=peso_carga) OR CHAR_LENGTH(TRIM(observaciones))>0))
+);

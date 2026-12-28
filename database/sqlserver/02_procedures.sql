@@ -64,3 +64,16 @@ CREATE OR ALTER PROCEDURE dbo.sp_registrar_novedad_envio
 AS
  INSERT dbo.novedades_envio(lote_id,id,tipo,lugar,descripcion,registrada_en) VALUES (@lote,@id,@tipo,@lugar,@descripcion,@fecha);
 GO
+
+CREATE OR ALTER PROCEDURE dbo.sp_recibir_envio
+ @lote uniqueidentifier, @destino nvarchar(160), @peso decimal(11,3), @estado varchar(12),
+ @observaciones nvarchar(1000), @responsable nvarchar(255), @fecha datetime2
+AS
+BEGIN
+ SET NOCOUNT ON;
+ UPDATE dbo.envios SET destino=@destino, peso_recibido=@peso, estado_cafe=@estado,
+   observaciones=@observaciones, recibido_por=@responsable, recibido_en=@fecha
+ WHERE lote_id=@lote AND salida IS NOT NULL AND recibido_en IS NULL;
+ IF @@ROWCOUNT<>1 THROW 51001,'El envío no admite recepción',1;
+END;
+GO

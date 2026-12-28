@@ -22,6 +22,7 @@ const hitos = {
   RiesgoAltoDetectado: "Riesgo alto detectado",
   EnvioAsignado: "Envío asignado",
   DespachoRegistrado: "Salida registrada",
+  RecepcionRegistrada: "Recepción en destino",
   ControlRutaRegistrado: "Control de ruta registrado",
   IncidenciaReportada: "Incidencia reportada",
   AlertaRevisada: "Alerta revisada",

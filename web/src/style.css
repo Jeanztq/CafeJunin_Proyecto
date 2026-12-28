@@ -775,3 +775,22 @@ footer {
   gap: 0.75rem;
   margin-top: 0.75rem;
 }
+
+.recepcion {
+  background: #f7f5ee;
+  border: 1px solid #ded7c9;
+  border-radius: 12px;
+  padding: clamp(1rem, 3vw, 1.6rem);
+  margin-top: 1.5rem;
+  overflow-wrap: anywhere;
+}
+.recepcion fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.recepcion fieldset > label { margin-top: 1rem; }
+.recepcion .pesos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  gap: 1rem;
+  margin: 1rem 0;
+}
+.pesos strong { display: block; font-size: 1.15rem; color: #28543e; font-variant-numeric: tabular-nums; }
+.recepcion .section-title { margin: 0; gap: .75rem; }

@@ -8,6 +8,7 @@ Plataforma de trazabilidad para cooperativas de café de especialidad en Junín,
 2. El catador evalúa una muestra. El servidor calcula el puntaje de la ficha clásica SCA a partir de diez atributos y los defectos de taza. Guarda la evaluación, el responsable y el evento en una misma transacción.
 3. El supervisor consulta la predicción de riesgo y los datos que dieron origen a cada alerta. Una probabilidad superior a 0,70 genera una alerta para revisión humana.
 4. El transportista registra la salida, los controles de ruta y las incidencias de sus envíos asignados.
+5. En destino, el supervisor compara la carga despachada con el peso recibido, registra el estado del café y confirma el cierre. El historial queda disponible para consulta.
 
 ## Arquitectura
 

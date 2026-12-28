@@ -34,6 +34,10 @@ class TransporteTest {
     var supervisor = cuenta("SUPERVISOR", "supervisor");
     var lote = UUID.randomUUID();
     String ruta = "/api/transporte/envios/" + lote;
+    String cierre = ruta + "/recepcion";
+    String recepcion = """
+        {"destino":"Huancayo","pesoRecibidoKg":95.25,"estado":"OBSERVADO","observaciones":"Saco húmedo"}
+        """;
     String asignacion = "{\"transportista\":\"" + CONDUCTOR + "\"}";
     String salida = "{\"placa\":\"abc123\",\"pesoCargaKg\":95.5}";
     String control = "{\"tipo\":\"CONTROL\",\"lugar\":\"Huancayo\"}";
@@ -51,6 +55,7 @@ class TransporteTest {
     for (int i=0; i<2; i++)
       mvc.perform(put(ruta).with(supervisor).contentType(JSON).content(asignacion)).andExpect(status().isOk());
     mvc.perform(get("/api/transporte/envios").with(otro)).andExpect(content().json("[]"));
+    mvc.perform(put(cierre).with(supervisor).contentType(JSON).content(recepcion)).andExpect(status().isConflict());
     mvc.perform(get(ruta).with(otro)).andExpect(status().isForbidden());
     mvc.perform(put(ruta+"/despacho").with(otro).contentType(JSON).content(salida)).andExpect(status().isForbidden());
     mvc.perform(put(ruta+"/despacho").with(supervisor).contentType(JSON).content(salida)).andExpect(status().isForbidden());
@@ -73,5 +78,20 @@ class TransporteTest {
         .andExpect(jsonPath("$.novedades[0].tipo").value("CONTROL"))
         .andExpect(jsonPath("$.novedades[1].descripcion").value("Vía interrumpida"));
     mvc.perform(get("/api/lotes/"+lote+"/detalle").with(supervisor)).andExpect(jsonPath("$.historial.length()").value(5));
+    mvc.perform(put(cierre).with(conductor).contentType(JSON).content(recepcion)).andExpect(status().isForbidden());
+    for (var invalida : new String[]{recepcion.replace("Saco húmedo"," "), recepcion.replace("95.25","0"),
+        recepcion.replace("95.25","95.1234"), recepcion.replace("Saco húmedo","").replace("OBSERVADO","CONFORME")})
+      mvc.perform(put(cierre).with(supervisor).contentType(JSON).content(invalida)).andExpect(status().isBadRequest());
+    for (int i=0; i<2; i++)
+      mvc.perform(put(cierre).with(supervisor).contentType(JSON).content(recepcion)).andExpect(status().isOk())
+          .andExpect(jsonPath("$.recepcion.diferenciaKg").value(-0.25))
+          .andExpect(jsonPath("$.recepcion.recibidoPor").value("supervisor"));
+    mvc.perform(get(ruta).with(conductor)).andExpect(jsonPath("$.envio.recepcion.destino").value("Huancayo"));
+    mvc.perform(put(cierre).with(supervisor).contentType(JSON).content(recepcion.replace("95.25","96")))
+        .andExpect(status().isConflict());
+    mvc.perform(put(punto).with(conductor).contentType(JSON).content(control)).andExpect(status().isOk());
+    mvc.perform(put(ruta+"/novedades/"+UUID.randomUUID()).with(conductor).contentType(JSON).content(control))
+        .andExpect(status().isConflict());
+    mvc.perform(get("/api/lotes/"+lote+"/detalle").with(supervisor)).andExpect(jsonPath("$.historial.length()").value(6));
   }
 }

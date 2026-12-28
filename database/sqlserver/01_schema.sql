@@ -96,3 +96,19 @@ IF OBJECT_ID('dbo.novedades_envio','U') IS NULL
   PRIMARY KEY(lote_id,id)
 );
 GO
+
+IF COL_LENGTH('dbo.envios','recibido_en') IS NULL
+ ALTER TABLE dbo.envios ADD destino nvarchar(160), peso_recibido decimal(11,3), estado_cafe varchar(12),
+   observaciones nvarchar(1000), recibido_por nvarchar(255), recibido_en datetime2;
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name='ck_envios_recepcion' AND parent_object_id=OBJECT_ID('dbo.envios'))
+ ALTER TABLE dbo.envios ADD CONSTRAINT ck_envios_recepcion CHECK (
+  (recibido_en IS NULL AND destino IS NULL AND peso_recibido IS NULL AND estado_cafe IS NULL
+   AND observaciones IS NULL AND recibido_por IS NULL)
+  OR (recibido_en IS NOT NULL AND salida IS NOT NULL AND recibido_en >= salida
+   AND destino IS NOT NULL AND LEN(TRIM(destino)) > 0 AND peso_recibido IS NOT NULL AND peso_recibido > 0
+   AND estado_cafe IS NOT NULL AND estado_cafe IN ('CONFORME','OBSERVADO')
+   AND recibido_por IS NOT NULL AND observaciones IS NOT NULL
+   AND ((estado_cafe='CONFORME' AND peso_recibido=peso_carga) OR LEN(TRIM(observaciones))>0))
+);
+GO

@@ -53,5 +53,23 @@ Las rutas siguientes parten de `/api/transporte`. La aplicación usa un envío p
 | PUT /envios/{lote} | El supervisor asigna el lote usando el campo `transportista` con el subject del conductor. |
 | PUT /envios/{lote}/despacho | El conductor confirma la salida con `placa` y `pesoCargaKg`, positivo y hasta el peso registrado del lote. |
 | PUT /envios/{lote}/novedades/{id} | El conductor registra `tipo`, `lugar` y `descripcion` durante el tránsito. El identificador UUID se conserva al reintentar. |
+| PUT /envios/{lote}/recepcion | El supervisor cierra un envío despachado. Devuelve el envío y su objeto `recepcion`. |
 
 Los tipos previstos son CONTROL, DESVIO, DERRUMBE y FALLA_MECANICA. Las incidencias exigen una descripción. El reintento con los mismos valores recupera el registro existente. Cambiar los datos de una asignación, salida o novedad ya confirmada devuelve 409. Cada operación nueva guarda el movimiento y el evento del lote en la misma transacción.
+
+### Recepción en destino
+
+Ejemplo de cuerpo para `PUT /api/transporte/envios/{lote}/recepcion`
+
+```json
+{
+  "destino": "Acopio Huancayo",
+  "pesoRecibidoKg": 120.25,
+  "estado": "OBSERVADO",
+  "observaciones": "Un saco presenta humedad exterior"
+}
+```
+
+El peso debe ser positivo y admite hasta tres decimales. El servidor calcula `diferenciaKg` restando el peso despachado al recibido. Una diferencia positiva indica excedente y una negativa indica faltante. El estado puede ser `CONFORME` u `OBSERVADO`. Se exige una explicación cuando hay diferencia o el café fue observado. Ambos estados cierran el envío.
+
+El servidor obtiene el responsable y la hora de recepción. La misma solicitud del mismo supervisor recupera el cierre existente. Otra recepción, una recepción antes del despacho o una nueva novedad posterior al cierre devuelven 409. Se conservan los reintentos idénticos de movimientos ya confirmados.

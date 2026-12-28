@@ -90,8 +90,13 @@ class SqlServerIntegrationTest {
           assertEquals("ABC-123", trayecto.envio().placa());
           assertEquals(List.of(Envio.Tipo.CONTROL, Envio.Tipo.DERRUMBE),
               trayecto.novedades().stream().map(Envio.Novedad::tipo).toList());
+          seguimiento.recibir(id, "Huancayo", new BigDecimal("9.875"), Envio.EstadoCafe.CONFORME, "Ajuste de tara");
+          seguimiento.recibir(id, "Huancayo", new BigDecimal("9.875"), Envio.EstadoCafe.CONFORME, "Ajuste de tara");
+          var recepcion = viaje.detalle(id).envio().recepcion();
+          assertEquals("Huancayo", recepcion.destino());
+          assertEquals(new BigDecimal("-0.125"), recepcion.diferenciaKg());
           assertEquals(
-              9,
+              10,
               jdbc.queryForObject(
                   "SELECT COUNT(*) FROM dbo.outbox_eventos WHERE agregado_id=?",
                   Integer.class,

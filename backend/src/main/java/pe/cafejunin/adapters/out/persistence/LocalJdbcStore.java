@@ -36,6 +36,17 @@ public final class LocalJdbcStore extends JdbcStore {
   }
 
   @Override
+  public void recibir(Envio e) {
+    var r = e.recepcion();
+    int filas = jdbc.update("""
+        UPDATE dbo.envios SET destino=?, peso_recibido=?, estado_cafe=?, observaciones=?, recibido_por=?, recibido_en=?
+        WHERE lote_id=? AND salida IS NOT NULL AND recibido_en IS NULL
+        """, r.destino(), r.pesoRecibidoKg(), r.estado().name(), r.observaciones(), r.recibidoPor(),
+        LocalDateTime.ofInstant(r.recibidoEn(), ZoneOffset.UTC), e.loteId());
+    if (filas != 1) throw new ConflictoException("El envío no admite recepción");
+  }
+
+  @Override
   public void agregar(Envio.Novedad n) {
     jdbc.update("INSERT INTO dbo.novedades_envio(lote_id,id,tipo,lugar,descripcion,registrada_en) VALUES (?,?,?,?,?,?)",
         n.loteId(), n.id(), n.tipo().name(), n.lugar(), n.descripcion(), LocalDateTime.ofInstant(n.registradaEn(), ZoneOffset.UTC));

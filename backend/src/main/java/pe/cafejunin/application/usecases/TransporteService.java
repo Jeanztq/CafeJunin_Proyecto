@@ -78,7 +78,7 @@ public final class TransporteService implements TransporteUseCase {
       }
       if (viajes.transportistas().stream().noneMatch(t -> t.subject().equals(transportista)))
         throw new IllegalArgumentException("Selecciona un transportista habilitado");
-      var envio = new Envio(id, transportista, supervisor.subject(), reloj.instant(), null, null, null);
+      var envio = new Envio(id, transportista, supervisor.subject(), reloj.instant(), null, null, null, null);
       viajes.asignar(envio);
       emitir(id, "EnvioAsignado");
       return envio;
@@ -91,7 +91,7 @@ public final class TransporteService implements TransporteUseCase {
     return tx.ejecutar(() -> {
       var envio = visible(id, cuenta, false);
       var salida = envio.despachar(placa, peso, lote(id).peso(), reloj.instant());
-      if (envio.enTransito()) {
+      if (envio.salida() != null) {
         if (envio.placa().equals(salida.placa()) && envio.pesoCargaKg().compareTo(peso) == 0) return envio;
         throw new ConflictoException("La salida de este envío ya está registrada");
       }
@@ -102,17 +102,35 @@ public final class TransporteService implements TransporteUseCase {
   }
 
   @Override
+  public Envio recibir(UUID id, String destino, BigDecimal peso, EstadoCafe estado, String observaciones) {
+    var supervisor = permite("SUPERVISOR");
+    return tx.ejecutar(() -> {
+      var envio = visible(id, supervisor, true);
+      if (envio.salida() == null) throw new ConflictoException("Primero debe registrarse la salida");
+      var cerrado = envio.recibir(destino, peso, estado, observaciones, supervisor.subject(), reloj.instant());
+      if (envio.recepcion() != null) {
+        if (envio.recepcion().mismosDatos(cerrado.recepcion())) return envio;
+        throw new ConflictoException("Este envío ya tiene una recepción confirmada");
+      }
+      viajes.recibir(cerrado);
+      emitir(id, "RecepcionRegistrada");
+      return cerrado;
+    });
+  }
+
+  @Override
   public Novedad registrar(UUID loteId, UUID id, Tipo tipo, String lugar, String descripcion) {
     var cuenta = permite("TRANSPORTISTA");
     return tx.ejecutar(() -> {
       var envio = visible(loteId, cuenta, false);
-      if (!envio.enTransito()) throw new ConflictoException("Registra la salida antes de informar el trayecto");
       var nueva = new Novedad(id, loteId, tipo, lugar, descripcion, reloj.instant());
       var anterior = viajes.novedades(loteId).stream().filter(n -> n.id().equals(id)).findFirst();
       if (anterior.isPresent()) {
         if (anterior.get().mismoRegistro(nueva)) return anterior.get();
         throw new ConflictoException("Este registro ya existe con datos diferentes");
       }
+      if (!envio.enTransito()) throw new ConflictoException(envio.recepcion() != null
+          ? "El envío ya fue recibido" : "Registra la salida antes de informar el trayecto");
       viajes.agregar(nueva);
       emitir(loteId, tipo == Tipo.CONTROL ? "ControlRutaRegistrado" : "IncidenciaReportada");
       return nueva;

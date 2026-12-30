@@ -12,5 +12,6 @@ public interface TransporteUseCase {
   Ficha detalle(UUID loteId);
   Envio asignar(UUID loteId, String transportista);
   Envio despachar(UUID loteId, String placa, BigDecimal peso);
+  Envio recibir(UUID loteId, String destino, BigDecimal peso, EstadoCafe estado, String observaciones);
   Novedad registrar(UUID loteId, UUID id, Tipo tipo, String lugar, String descripcion);
 }

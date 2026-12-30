@@ -41,6 +41,8 @@ public final class MemoryStore
   public synchronized void asignar(Envio envio) { envios.put(envio.loteId(), envio); }
   @Override
   public synchronized void despachar(Envio envio) { envios.put(envio.loteId(), envio); }
+  @Override
+  public synchronized void recibir(Envio envio) { envios.put(envio.loteId(), envio); }
 
   @Override
   public synchronized List<Envio.Novedad> novedades(UUID loteId) {

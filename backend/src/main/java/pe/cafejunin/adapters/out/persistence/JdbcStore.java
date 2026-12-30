@@ -39,9 +39,15 @@ public abstract class JdbcStore
 
   private Envio envio(ResultSet r, int fila) throws SQLException {
     var salida = r.getObject("salida", LocalDateTime.class);
+    var fecha = r.getObject("recibido_en", LocalDateTime.class);
+    var carga = r.getBigDecimal("peso_carga");
+    var recibido = r.getBigDecimal("peso_recibido");
+    var recepcion = fecha == null ? null : new Envio.Recepcion(r.getString("destino"),
+        recibido, recibido.subtract(carga), Envio.EstadoCafe.valueOf(r.getString("estado_cafe")),
+        r.getString("observaciones"), r.getString("recibido_por"), fecha.toInstant(ZoneOffset.UTC));
     return new Envio(id(r, "lote_id"), r.getString("transportista"), r.getString("asignado_por"),
         r.getObject("asignado_en", LocalDateTime.class).toInstant(ZoneOffset.UTC),
-        salida == null ? null : salida.toInstant(ZoneOffset.UTC), r.getString("placa"), r.getBigDecimal("peso_carga"));
+        salida == null ? null : salida.toInstant(ZoneOffset.UTC), r.getString("placa"), carga, recepcion);
   }
 
   @Override

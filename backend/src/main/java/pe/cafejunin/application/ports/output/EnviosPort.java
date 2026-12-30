@@ -10,6 +10,7 @@ public interface EnviosPort {
   Optional<Envio> envioParaRegistro(UUID loteId);
   void asignar(Envio envio);
   void despachar(Envio envio);
+  void recibir(Envio envio);
   List<Novedad> novedades(UUID loteId);
   void agregar(Novedad novedad);
 }

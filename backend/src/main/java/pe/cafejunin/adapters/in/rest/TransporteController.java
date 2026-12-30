@@ -17,6 +17,8 @@ public class TransporteController {
 
   public record Asignacion(@NotBlank String transportista) {}
   public record Despacho(@NotBlank String placa, @NotNull BigDecimal pesoCargaKg) {}
+  public record RecepcionRequest(@NotBlank @Size(max=160) String destino, @NotNull BigDecimal pesoRecibidoKg,
+                                 @NotNull EstadoCafe estado, @Size(max=1000) String observaciones) {}
   public record Registro(@NotNull Tipo tipo, @NotBlank String lugar, String descripcion) {}
 
   @GetMapping("/transportistas")
@@ -32,6 +34,10 @@ public class TransporteController {
   @PutMapping("/envios/{lote}/despacho")
   public Envio despachar(@PathVariable UUID lote, @Valid @RequestBody Despacho body) {
     return transporte.despachar(lote, body.placa(), body.pesoCargaKg());
+  }
+  @PutMapping("/envios/{lote}/recepcion")
+  public Envio recibir(@PathVariable UUID lote, @Valid @RequestBody RecepcionRequest body) {
+    return transporte.recibir(lote, body.destino(), body.pesoRecibidoKg(), body.estado(), body.observaciones());
   }
   @PutMapping("/envios/{lote}/novedades/{id}")
   public Novedad registrar(@PathVariable UUID lote, @PathVariable UUID id, @Valid @RequestBody Registro body) {

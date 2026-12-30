@@ -108,6 +108,13 @@ public final class SqlServerStore extends JdbcStore {
   }
 
   @Override
+  public void recibir(Envio e) {
+    var r = e.recepcion();
+    call("sp_recibir_envio", e.loteId(), r.destino(), r.pesoRecibidoKg(), r.estado().name(),
+        r.observaciones(), r.recibidoPor(), LocalDateTime.ofInstant(r.recibidoEn(), ZoneOffset.UTC));
+  }
+
+  @Override
   public void agregar(Envio.Novedad n) {
     call("sp_registrar_novedad_envio", n.loteId(), n.id(), n.tipo().name(), n.lugar(), n.descripcion(),
         LocalDateTime.ofInstant(n.registradaEn(), ZoneOffset.UTC));
